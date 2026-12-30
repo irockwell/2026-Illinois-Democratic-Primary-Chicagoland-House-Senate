@@ -1,0 +1,1768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta property="og:title" content="2026 Chicagoland Democratic Primary Results" />
+<meta property="og:description" content="Interactive map of Democratic primary election results across Chicagoland" />
+<meta property="og:image" content="https://irockwell.github.io/2026-Illinois-Democratic-Primary-Chicagoland-House-Senate/preview.png" />
+<meta property="og:url" content="https://irockwell.github.io/2026-Illinois-Democratic-Primary-Chicagoland-House-Senate/" />
+<meta name="twitter:card" content="summary_large_image" />
+<title>Democratic Primary Election Results — Illinois</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  #map { width: 100%; height: 100vh; }
+
+  .controls {
+    position: absolute; top: 0; left: 0; z-index: 1000;
+    background: white; border-radius: 0 0 8px 0; padding: 12px 14px 14px;
+    box-shadow: 2px 2px 12px rgba(0,0,0,0.2); width: 220px;
+  }
+  .controls h2 { font-size: 14px; margin-bottom: 3px; color: #1a1a2e; }
+  .controls .subtitle { font-size: 10px; color: #666; margin-bottom: 8px; }
+  .controls .section { padding: 8px 0; border-bottom: 1px solid #e8e8e8; }
+  .race-btn {
+    display: inline-block; padding: 3px 7px; margin: 1px 2px 1px 0;
+    border: 1.5px solid #1a1a2e; border-radius: 4px; cursor: pointer;
+    font-size: 10px; font-weight: 600; background: white; color: #1a1a2e;
+    transition: all 0.15s;
+  }
+  .race-btn.active { background: #1a1a2e; color: white; }
+  .race-btn:hover { background: #e8e8f0; }
+  .race-btn.active:hover { background: #2a2a4e; }
+
+  .legend {
+    position: absolute; bottom: 0; left: 0; z-index: 999;
+    background: white; border-radius: 0 8px 0 0; padding: 12px 14px 14px;
+    box-shadow: 2px -2px 12px rgba(0,0,0,0.2); width: 220px;
+    max-height: calc(100vh - 500px); overflow-y: auto;
+  }
+  .legend h3 { font-size: 13px; margin-bottom: 8px; color: #333; }
+  .legend-item {
+    display: flex; align-items: center; margin-bottom: 4px; font-size: 12px; width: 100%;
+  }
+  .legend-item .legend-name { flex: 1; }
+  .legend-item .legend-pct { font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: 8px; }
+  .legend-swatch {
+    width: 16px; height: 16px; border-radius: 3px; margin-right: 8px;
+    border: 1px solid rgba(0,0,0,0.15); flex-shrink: 0;
+  }
+
+  .info-panel {
+    position: absolute; top: 12px; right: 12px; z-index: 1000;
+    background: white; border-radius: 8px; padding: 16px 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.2); width: 340px;
+    display: none;
+  }
+  .info-panel h3 { font-size: 15px; margin-bottom: 8px; color: #1a1a2e; }
+  .info-panel .winner-tag {
+    display: inline-block; padding: 3px 10px; border-radius: 4px;
+    font-size: 12px; font-weight: 700; color: white; margin-bottom: 10px;
+  }
+  .info-panel table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .info-panel td { padding: 3px 0; vertical-align: middle; }
+  .info-panel td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .info-panel .bar-cell { width: 70px; padding: 0 6px; }
+  .info-bar { height: 8px; border-radius: 4px; min-width: 2px; }
+  .info-panel .meta { font-size: 11px; color: #888; margin-top: 10px; border-top: 1px solid #eee; padding-top: 8px; }
+
+  #muni-search, #ward-search {
+    width: 100%; padding: 5px 8px; border: 1.5px solid #ccc; border-radius: 6px;
+    font-size: 11px; outline: none; box-sizing: border-box;
+  }
+  #muni-search:focus, #ward-search:focus { border-color: #1a1a2e; }
+  #muni-dropdown, #ward-dropdown {
+    position: absolute; left: 0; right: 0; top: 100%; background: white;
+    border-radius: 0 0 6px 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    max-height: 200px; overflow-y: auto; display: none; z-index: 1001;
+  }
+  .muni-option {
+    padding: 6px 10px; font-size: 13px; cursor: pointer;
+  }
+  .muni-option:hover { background: #f0f0f5; }
+
+  .muni-panel {
+    position: absolute; top: 12px; right: 12px; z-index: 1001;
+    background: white; border-radius: 8px; padding: 16px 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.2); width: 340px;
+    display: none;
+  }
+  .muni-panel h3 { font-size: 15px; margin-bottom: 4px; color: #1a1a2e; }
+  .muni-panel .muni-precincts { font-size: 11px; color: #888; margin-bottom: 8px; }
+  .muni-panel .winner-tag {
+    display: inline-block; padding: 3px 10px; border-radius: 4px;
+    font-size: 12px; font-weight: 700; color: white; margin-bottom: 10px;
+  }
+  .muni-panel table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .muni-panel td { padding: 3px 0; vertical-align: middle; }
+  .muni-panel td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .muni-panel .bar-cell { width: 70px; padding: 0 6px; }
+  .muni-panel .meta { font-size: 11px; color: #888; margin-top: 10px; border-top: 1px solid #eee; padding-top: 8px; }
+  .muni-panel .close-btn {
+    position: absolute; top: 8px; right: 12px; cursor: pointer;
+    font-size: 18px; color: #999; background: none; border: none; line-height: 1;
+  }
+  .muni-panel .close-btn:hover { color: #333; }
+
+  .muni-label {
+    background: none; border: none; box-shadow: none;
+    color: #1a1a2e; font-size: 11px; font-weight: 700;
+    text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff,
+                 -1px 1px 0 #fff, 1px 1px 0 #fff,
+                 0 -1px 0 #fff, 0 1px 0 #fff,
+                 -1px 0 0 #fff, 1px 0 0 #fff,
+                 -2px 0 0 #fff, 2px 0 0 #fff,
+                 0 -2px 0 #fff, 0 2px 0 #fff;
+    padding: 0; white-space: nowrap;
+  }
+  .muni-label::before { display: none; }
+
+  .county-label {
+    background: none !important; border: none !important; box-shadow: none !important;
+    width: 0 !important; height: 0 !important; overflow: visible !important;
+  }
+  .county-label span {
+    display: inline-block; width: max-content;
+    transform: translate(-50%, -50%);
+    color: #1a1a2e; font-weight: 800; font-style: italic;
+    text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff,
+                 -1px 1px 0 #fff, 1px 1px 0 #fff,
+                 0 -1px 0 #fff, 0 1px 0 #fff,
+                 -1px 0 0 #fff, 1px 0 0 #fff;
+    white-space: nowrap; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="controls">
+  <h2>March 17, 2026 Democratic Primary</h2>
+  <div class="subtitle">Hover over a precinct for details</div>
+  <div class="section">
+    <span class="race-btn active" data-race="race6">U.S. Senate</span>
+  </div>
+  <div class="section" style="display:grid;grid-template-columns:1fr 1fr;gap:2px 4px">
+    <span class="race-btn" data-race="race8">2nd Dist.</span>
+    <span class="race-btn" data-race="race12">5th Dist.</span>
+    <span class="race-btn" data-race="race13">6th Dist.</span>
+    <span class="race-btn" data-race="race7">7th Dist.</span>
+    <span class="race-btn" data-race="race14">8th Dist.</span>
+    <span class="race-btn" data-race="race15">9th Dist.</span>
+    <span class="race-btn" data-race="race16">10th Dist.</span>
+  </div>
+  <div class="section" style="font-size:11px">
+    <div style="display:flex;align-items:center;gap:4px;margin-bottom:3px">
+      <span style="color:#666;white-space:nowrap">Counties:</span>
+      <a href="#" id="county-select-toggle" style="font-size:10px;white-space:nowrap">Deselect all</a>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(2,auto);gap:1px 8px;justify-content:start">
+      <label style="cursor:pointer;white-space:nowrap;user-select:none">
+        <input type="checkbox" class="county-toggle" value="chicago" checked style="margin-right:1px;vertical-align:middle" />Chicago
+      </label>
+      <label style="cursor:pointer;white-space:nowrap;user-select:none">
+        <input type="checkbox" class="county-toggle" value="cook" checked style="margin-right:1px;vertical-align:middle" />Cook (Suburban)
+      </label>
+      <label style="cursor:pointer;white-space:nowrap;user-select:none">
+        <input type="checkbox" class="county-toggle" value="dupage" checked style="margin-right:1px;vertical-align:middle" />DuPage
+      </label>
+      <label style="cursor:pointer;white-space:nowrap;user-select:none">
+        <input type="checkbox" class="county-toggle" value="kane" checked style="margin-right:1px;vertical-align:middle" />Kane
+      </label>
+      <label style="cursor:pointer;white-space:nowrap;user-select:none">
+        <input type="checkbox" class="county-toggle" value="lake" checked style="margin-right:1px;vertical-align:middle" />Lake
+      </label>
+      <label style="cursor:pointer;white-space:nowrap;user-select:none">
+        <input type="checkbox" class="county-toggle" value="mchenry" checked style="margin-right:1px;vertical-align:middle" />McHenry
+      </label>
+      <label style="cursor:pointer;white-space:nowrap;user-select:none">
+        <input type="checkbox" class="county-toggle" value="will" checked style="margin-right:1px;vertical-align:middle" />Will
+      </label>
+    </div>
+  </div>
+  <div class="section" style="font-size:11px">
+    <div style="display:flex;flex-direction:column;gap:1px">
+      <label style="cursor:pointer;white-space:nowrap;user-select:none">
+        <input type="checkbox" id="muni-toggle" style="margin-right:1px;vertical-align:middle" />Municipalities
+      </label>
+      <label style="cursor:pointer;white-space:nowrap;user-select:none">
+        <input type="checkbox" id="community-toggle" style="margin-right:1px;vertical-align:middle" />Chicago Community Areas
+      </label>
+      <label style="cursor:pointer;white-space:nowrap;user-select:none">
+        <input type="checkbox" id="ward-toggle" style="margin-right:1px;vertical-align:middle" />Chicago Wards
+      </label>
+      <label style="cursor:pointer;white-space:nowrap;user-select:none">
+        <input type="checkbox" id="chicago-outline-toggle" checked style="margin-right:1px;vertical-align:middle" />Chicago Outline
+      </label>
+    </div>
+  </div>
+  <div style="padding-top:8px;position:relative">
+    <input type="text" id="muni-search" placeholder="Search municipality..." autocomplete="off" />
+    <div id="muni-dropdown"></div>
+  </div>
+  <div id="ward-search-container" style="padding-top:6px;position:relative;display:none">
+    <input type="text" id="ward-search" placeholder="Search ward (1–50)..." autocomplete="off" />
+    <div id="ward-dropdown"></div>
+  </div>
+</div>
+
+<div class="muni-panel" id="muni-panel"></div>
+<div class="muni-panel" id="ward-panel"></div>
+
+<div class="legend" id="legend"></div>
+<div class="info-panel" id="info-panel"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const RACE_CONFIG = {
+  race6: {
+    title: "Senator, U.S. — DEM",
+    candidates: ["Juliana Stratton","Raja Krishnamoorthi","Robin Kelly","Kevin Ryan","Sean Brown","Bryan Maxwell","Christopher Swann","Awisi A. Bustos","Jonathan Dean","Steve Botsford Jr.","Adam Delgado"],
+    prefix: "race6_", flag: "has_race6", cd: null
+  },
+  race8: {
+    title: "U.S. Representative, 2nd Dist. — DEM",
+    candidates: ["Donna Miller","Jesse Louis Jackson, Jr.","Yumeka Brown","Robert Peters","Willie Preston","Eric France","Patrick J. \"PJK\" Keating","Toni C. Brown","Sidney Moore","Adal Regis"],
+    prefix: "race8_", flag: "has_race8", cd: "2"
+  },
+  race12: {
+    title: "U.S. Representative, 5th Dist. — DEM",
+    candidates: ["Mike Quigley","Matthew Conroy","Ellen A. Corley","Anthony Michael Tamez"],
+    prefix: "race12_", flag: "has_race12", cd: "5"
+  },
+  race13: {
+    title: "U.S. Representative, 6th Dist. — DEM",
+    candidates: ["Sean Casten","Joseph \"Joey\" Ruzevich"],
+    prefix: "race13_", flag: "has_race13", cd: "6"
+  },
+  race7: {
+    title: "U.S. Representative, 7th Dist. — DEM",
+    candidates: ["Reed Showalter","La Shawn K. Ford","Melissa Conyears-Ervin","Anthony Driver, Jr.","Jason Friedman","Kina Collins","Thomas Fisher","Anabel Mendoza","Rory Hoskins","Richard R. Boykin","Jazmin J. Robinson","David Ehrlich","Felix Tello"],
+    prefix: "race7_", flag: "has_race7", cd: "7"
+  },
+  race14: {
+    title: "U.S. Representative, 8th Dist. — DEM",
+    candidates: ["Melissa L. Bean","Junaid Ahmed","Kevin B. Morrison","Neil Khot","Dan Tully","Yasmeen Bankole","Ryan Vetticad","Sanjyot Dunung"],
+    prefix: "race14_", flag: "has_race14", cd: "8"
+  },
+  race15: {
+    title: "U.S. Representative, 9th Dist. — DEM",
+    candidates: ["Daniel Biss","Laura Fine","Kat Abughazaleh","Phil Andrew","Bushra Amiwala","Mike Simmons","Justin Ford","Jeff Cohen","Patricia A. Brown","Nick Pyati","Sam Polan","Bethany Johnson","Howard Rosenblum","Hoan Huynh","Mark Arnold Fredrickson"],
+    prefix: "race15_", flag: "has_race15", cd: "9"
+  },
+  race16: {
+    title: "U.S. Representative, 10th Dist. — DEM",
+    candidates: ["Brad Schneider","Morgan Coghill"],
+    prefix: "race16_", flag: "has_race16", cd: "10"
+  }
+};
+
+// ColorBrewer Set1 (9) — max perceptual distance
+const COLORS = [
+  "#e41a1c","#377eb8","#4daf4a","#984ea3","#ff7f00",
+  "#e6ab02","#a65628","#f781bf","#17becf"
+];
+const NO_DATA_COLOR = "#e5e7eb";
+
+var map, geoLayer, electionData, muniLayerRef, communityLayerRef, wardLayerRef, wardsPerRace = {};
+var activeRaces = new Set(["race6"]);
+var activeCounties = new Set(["cook", "chicago", "dupage", "lake", "mchenry", "will", "kane"]);
+var communityAreasPerRace = {};
+var allRaces = Object.keys(RACE_CONFIG);
+var precinctWinners = {};
+allRaces.forEach(function(r) { precinctWinners[r] = new Set(); });
+
+function getJurisdiction(props) {
+  return props.jurisdiction || (props.name && props.name.startsWith('CHICAGO') ? 'chicago' : 'cook');
+}
+
+// Find which active race applies to a precinct
+function getPrecinctRace(props) {
+  if (!activeCounties.has(getJurisdiction(props))) return null;
+  for (var race of activeRaces) {
+    if (props[RACE_CONFIG[race].flag]) return race;
+  }
+  return null;
+}
+
+// Find which active race applies to a municipality
+function getMuniRace(muniName) {
+  for (var race of activeRaces) {
+    if (munisPerRace[race] && munisPerRace[race].has(muniName)) return race;
+  }
+  return null;
+}
+
+map = L.map('map', { zoomControl: false }).setView([41.85, -87.85], 11);
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/light_nolabels/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19
+}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', {
+  maxZoom: 19, minZoom: 14, pane: 'overlayPane'
+}).addTo(map);
+
+function getCandidateColor(candidate, race) {
+  if (!precinctWinners[race].has(candidate)) return "#bbb";
+  const idx = RACE_CONFIG[race].candidates.indexOf(candidate);
+  if (idx < 0) return "#bbb";
+  // CD-7 uses full palette (red at index 0 for lowest winner)
+  if (race === "race7") return COLORS[idx % COLORS.length];
+  // All other races skip red (COLORS[0])
+  return COLORS[(idx % (COLORS.length - 1)) + 1];
+}
+
+function precinctWeight() {
+  var z = map.getZoom();
+  if (z <= 10) return 1;
+  if (z <= 12) return 1;
+  return 1.5;
+}
+
+function getStyle(feature) {
+  const p = feature.properties;
+  var race = getPrecinctRace(p);
+  var w = precinctWeight();
+  if (!activeCounties.has(getJurisdiction(p))) {
+    return { fillColor: NO_DATA_COLOR, fillOpacity: 0.05, weight: 0, color: "#ccc", opacity: 0 };
+  }
+  if (!race) {
+    // Split CD precincts with no matching race: make fully transparent so parent precinct shows through
+    if (p.name && p.name.indexOf('_CD') >= 0) {
+      return { fillColor: 'transparent', fillOpacity: 0, weight: 0, color: 'transparent', opacity: 0 };
+    }
+    // When viewing a CD race, hide precincts outside the district entirely
+    var hasActiveCDRace = false;
+    for (var r of activeRaces) { if (RACE_CONFIG[r].cd) { hasActiveCDRace = true; break; } }
+    if (hasActiveCDRace) {
+      return { fillColor: 'transparent', fillOpacity: 0, weight: 0, color: 'transparent', opacity: 0 };
+    }
+    return { fillColor: NO_DATA_COLOR, fillOpacity: 0.25, weight: Math.min(w, 0.4), color: "#ccc", opacity: 0.4 };
+  }
+  const cfg = RACE_CONFIG[race];
+  const total = p[cfg.prefix + "total"];
+  const winner = p[cfg.prefix + "winner"];
+  if (!total || total === 0 || !winner) {
+    return { fillColor: NO_DATA_COLOR, fillOpacity: 0.15, weight: Math.min(w, 0.3), color: "#ccc", opacity: 0.3 };
+  }
+  const pct = p[cfg.prefix + "winner_pct"] || 0;
+  const opacity = Math.min(0.85, Math.max(0.35, pct / 100 * 1.6));
+  return {
+    fillColor: getCandidateColor(p[cfg.prefix + "winner"], race),
+    fillOpacity: opacity, weight: w, color: getCandidateColor(p[cfg.prefix + "winner"], race), opacity: opacity
+  };
+}
+
+function highlightStyle() {
+  return { weight: 3, color: "#ffff00", opacity: 1 };
+}
+function siblingHighlightStyle() {
+  return { weight: 0, color: "#ffff00", opacity: 0 };
+}
+
+// Disable pointer events on transparent/inactive precincts so they don't block hover
+function updatePointerEvents() {
+  if (!geoLayer) return;
+  geoLayer.eachLayer(function(l) {
+    if (!l._path) return;
+    var p = l.feature.properties;
+    var race = getPrecinctRace(p);
+    var isInactive = !activeCounties.has(getJurisdiction(p));
+    var noRace = !race;
+    l._path.style.pointerEvents = (isInactive || noRace) ? 'none' : '';
+  });
+}
+
+function buildLegendForRace(race) {
+  var cfg = RACE_CONFIG[race];
+  var winners = new Set();
+  var totals = {};
+  cfg.candidates.forEach(function(c) { totals[c] = 0; });
+  var grandTotal = 0;
+  var countedBases = {};
+  if (electionData) {
+    electionData.features.forEach(function(f) {
+      var p = f.properties;
+      if (!activeCounties.has(getJurisdiction(p))) return;
+      if (p[cfg.flag]) {
+        // Skip duplicate split CD precincts (both halves carry full vote totals for shared races)
+        var baseName = p.name.replace(/_CD\d+$/, '');
+        var raceKey = cfg.flag;
+        var dedupeKey = baseName + '|' + raceKey;
+        if (countedBases[dedupeKey]) return;
+        countedBases[dedupeKey] = true;
+        if (p[cfg.prefix + "winner"]) winners.add(p[cfg.prefix + "winner"]);
+        cfg.candidates.forEach(function(c) {
+          var v = p[cfg.prefix + c] || 0;
+          totals[c] += v;
+          grandTotal += v;
+        });
+      }
+    });
+  }
+  var html = '<h3>' + cfg.title + '</h3>';
+  var sorted = cfg.candidates
+    .map(function(c) { return { name: c, votes: totals[c] }; })
+    .sort(function(a, b) { return b.votes - a.votes; });
+  var showAll = race !== 'race6' && cfg.candidates.length <= 4;
+  var minWinnerVotes = Infinity;
+  sorted.forEach(function(cv) {
+    if (winners.has(cv.name) && cv.votes < minWinnerVotes) minWinnerVotes = cv.votes;
+  });
+  sorted.forEach(function(cv, idx) {
+    var isSenateTop4 = (race === 'race6' && idx < 4);
+    if (!showAll && !isSenateTop4 && !winners.has(cv.name) && cv.votes < minWinnerVotes) return;
+    var color = getCandidateColor(cv.name, race);
+    var pct = grandTotal > 0 ? (cv.votes / grandTotal * 100).toFixed(1) : '0.0';
+    html += '<div class="legend-item"><div class="legend-swatch" style="background:' +
+      color + '"></div><span class="legend-name">' + cv.name + '</span><span class="legend-pct">' + pct + '%</span></div>';
+  });
+  return html;
+}
+
+function getCountyLabel() {
+  return 'Percentages reflect total across selected counties';
+}
+
+function buildLegend() {
+  var html = '';
+  var raceList = Array.from(activeRaces);
+  raceList.forEach(function(race, idx) {
+    if (idx > 0) html += '<div style="margin-top:10px;border-top:1px solid #eee;padding-top:8px"></div>';
+    html += buildLegendForRace(race);
+  });
+  html += '<div style="font-size:10px;color:#999;margin-top:6px">' + getCountyLabel() + '</div>';
+  if (!activeRaces.has("race6")) {
+    html += '<div class="legend-item" style="margin-top:4px"><div class="legend-swatch" style="background:' +
+      NO_DATA_COLOR + '"></div><span style="color:#999">Not in district</span></div>';
+  }
+  document.getElementById("legend").innerHTML = html;
+}
+
+function getDisplayName(props) {
+  var label = props.name.replace(/_CD\d+$/, '');
+  if (props.jurisdiction !== 'chicago' && props.municipality && props.municipality !== 'Unincorporated') {
+    label += ' (' + props.municipality + ')';
+  }
+  return label;
+}
+
+function buildInfoPanel(props) {
+  var panel = document.getElementById("info-panel");
+  var race = getPrecinctRace(props);
+  if (!race) { panel.style.display = "none"; return; }
+  var cfg = RACE_CONFIG[race];
+
+  var total = props[cfg.prefix + "total"];
+  var winner = props[cfg.prefix + "winner"];
+
+  if (!total || total === 0 || !winner) {
+    panel.innerHTML = '<h3>' + getDisplayName(props) + '</h3>' +
+      '<div class="meta">No votes recorded</div>';
+    panel.style.display = "block";
+    return;
+  }
+
+  var winnerColor = getCandidateColor(winner, race);
+
+  var cVotes = cfg.candidates
+    .map(function(c) { return { name: c, votes: props[cfg.prefix + c] || 0 }; })
+    .sort(function(a, b) { return b.votes - a.votes; });
+  var maxV = cVotes[0].votes;
+
+  var rows = "";
+  cVotes.forEach(function(cv) {
+    if (cv.votes === 0) return;
+    var pct = total > 0 ? (cv.votes / total * 100).toFixed(1) : 0;
+    var barW = maxV > 0 ? (cv.votes / maxV * 100) : 0;
+    rows += '<tr><td>' + cv.name + '</td><td class="bar-cell"><div class="info-bar" style="width:' +
+      barW + '%;background:' + getCandidateColor(cv.name, race) + '"></div></td><td>' +
+      cv.votes.toLocaleString() + ' (' + pct + '%)</td></tr>';
+  });
+
+  var regVal = props[cfg.prefix + "registered"] || 0;
+  var ballotVal = props[cfg.prefix + "ballots"] || 0;
+  var turnout = regVal > 0 && regVal >= ballotVal ? (ballotVal / regVal * 100).toFixed(1) : "—";
+
+  var metaHtml = '';
+  if (regVal > 0 && regVal >= ballotVal) {
+    metaHtml = '<div class="meta">Registered: ' + regVal.toLocaleString() +
+      ' &nbsp;|&nbsp; Ballots: ' + ballotVal.toLocaleString() +
+      ' &nbsp;|&nbsp; Turnout: ' + turnout + '%</div>';
+  } else {
+    metaHtml = '<div class="meta">Total votes: ' + (props[cfg.prefix + "total"] || 0).toLocaleString() + '</div>';
+  }
+
+  panel.innerHTML = '<h3>' + getDisplayName(props) + '</h3>' +
+    '<div class="winner-tag" style="background:' + winnerColor + '">' + winner +
+    ' — ' + props[cfg.prefix + "winner_pct"] + '%</div>' +
+    '<table>' + rows + '</table>' + metaHtml;
+  panel.style.display = "block";
+  var muniPanel = document.getElementById("muni-panel");
+  var wardPanel = document.getElementById("ward-panel");
+  var topPanel = muniPanel.style.display === 'block' ? muniPanel : (wardPanel.style.display === 'block' ? wardPanel : null);
+  if (topPanel) {
+    panel.style.top = (topPanel.offsetTop + topPanel.offsetHeight + 8) + 'px';
+  } else {
+    panel.style.top = '12px';
+  }
+}
+
+var selectedPrecinct = null;
+var selectedPrecinctLayer = null;
+
+// For split CD precincts with no active race, find the parent precinct layer
+function findParentLayer(name) {
+  if (!name || name.indexOf('_CD') < 0) return null;
+  var baseName = name.replace(/_CD\d+$/, '');
+  var parent = null;
+  geoLayer.eachLayer(function(l) {
+    if (l.feature.properties.name === baseName) parent = l;
+  });
+  return parent;
+}
+
+// Find all sibling split CD layers for the same base precinct
+function findSiblingLayers(name) {
+  var siblings = [];
+  if (!name) return siblings;
+  var baseName = name.replace(/_CD\d+$/, '');
+  geoLayer.eachLayer(function(l) {
+    var n = l.feature.properties.name;
+    if (n !== name && n.indexOf(baseName + '_CD') === 0) {
+      siblings.push(l);
+    }
+  });
+  return siblings;
+}
+
+function onEachFeature(feature, layer) {
+  layer.on({
+    mouseover: function(e) {
+      // Skip transparent split precincts — delegate to parent
+      var race = getPrecinctRace(feature.properties);
+      if (!race && feature.properties.name && feature.properties.name.indexOf('_CD') >= 0) {
+        var parent = findParentLayer(feature.properties.name);
+        if (parent && !selectedPrecinct) {
+          if (selectedPrecinctLayer !== parent) {
+            parent.setStyle(highlightStyle());
+            parent.bringToFront();
+          }
+          var parentRace = getPrecinctRace(parent.feature.properties);
+          if (parentRace) {
+            var muni = municipalityFor(parent.feature.properties, parentRace);
+            if (muni && muni !== 'Unincorporated' && !selectedMuni) {
+              showMuniPanel(muni, false, parentRace);
+            }
+          }
+          buildInfoPanel(parent.feature.properties);
+        }
+        return;
+      }
+      if (selectedPrecinctLayer !== e.target) {
+        e.target.setStyle(highlightStyle());
+        e.target.bringToFront();
+        // Also highlight sibling split CD layers
+        findSiblingLayers(feature.properties.name).forEach(function(sib) {
+          if (selectedPrecinctLayer !== sib) {
+            sib.setStyle(highlightStyle());
+          }
+        });
+      }
+      if (!selectedPrecinct) {
+        if (race) {
+          var muni = municipalityFor(feature.properties, race);
+          if (muni && muni !== 'Unincorporated' && !selectedMuni) {
+            showMuniPanel(muni, false, race);
+          }
+        }
+        buildInfoPanel(feature.properties);
+      }
+    },
+    mouseout: function(e) {
+      // Also reset parent if we delegated
+      if (!getPrecinctRace(feature.properties) && feature.properties.name && feature.properties.name.indexOf('_CD') >= 0) {
+        var parent = findParentLayer(feature.properties.name);
+        if (parent && selectedPrecinctLayer !== parent) {
+          geoLayer.resetStyle(parent);
+        }
+      }
+      if (selectedPrecinctLayer !== e.target) {
+        geoLayer.resetStyle(e.target);
+      }
+      // Also reset sibling split CD layers
+      findSiblingLayers(feature.properties.name).forEach(function(sib) {
+        if (selectedPrecinctLayer !== sib) {
+          geoLayer.resetStyle(sib);
+        }
+      });
+      if (!selectedPrecinct) {
+        document.getElementById("info-panel").style.display = "none";
+        if (!selectedMuni) {
+          document.getElementById("muni-panel").style.display = "none";
+        }
+      }
+    },
+    click: function(e) {
+      // For transparent split precincts, delegate click to parent
+      if (!getPrecinctRace(feature.properties) && feature.properties.name && feature.properties.name.indexOf('_CD') >= 0) {
+        var parent = findParentLayer(feature.properties.name);
+        if (parent) {
+          parent.fire('click', e);
+        }
+        L.DomEvent.stopPropagation(e);
+        return;
+      }
+      clearMuniHighlight();
+      if (selectedPrecinctLayer === e.target) {
+        // Toggle off — clicking same precinct deselects
+        geoLayer.resetStyle(e.target);
+        findSiblingLayers(feature.properties.name).forEach(function(sib) {
+          geoLayer.resetStyle(sib);
+        });
+        selectedPrecinct = null;
+        selectedPrecinctLayer = null;
+        document.getElementById("info-panel").style.display = "none";
+        if (!selectedMuni) {
+          document.getElementById("muni-panel").style.display = "none";
+        }
+      } else {
+        // Select new precinct
+        if (selectedPrecinctLayer) {
+          geoLayer.resetStyle(selectedPrecinctLayer);
+          // Reset siblings of previously selected
+          if (selectedPrecinct) {
+            findSiblingLayers(selectedPrecinct.name).forEach(function(sib) {
+              geoLayer.resetStyle(sib);
+            });
+          }
+        }
+        selectedPrecinct = feature.properties;
+        selectedPrecinctLayer = e.target;
+        e.target.setStyle(highlightStyle());
+        e.target.bringToFront();
+        // Also highlight sibling split CD layers
+        findSiblingLayers(feature.properties.name).forEach(function(sib) {
+          sib.setStyle(highlightStyle());
+        });
+        var clickRace = getPrecinctRace(feature.properties);
+        if (clickRace) {
+          var muni = municipalityFor(feature.properties, clickRace);
+          if (muni && muni !== 'Unincorporated' && !selectedMuni) {
+            showMuniPanel(muni, false, clickRace);
+          }
+        }
+        buildInfoPanel(feature.properties);
+      }
+      L.DomEvent.stopPropagation(e);
+    }
+  });
+}
+
+
+// Create pane for municipality borders above overlays but below tooltips
+map.createPane('muniPane');
+map.getPane('muniPane').style.zIndex = 450;
+// Create pane for county labels above municipality borders
+map.createPane('countyLabelPane');
+map.getPane('countyLabelPane').style.zIndex = 455;
+map.getPane('muniPane').style.pointerEvents = 'none';
+
+// Load all data files
+Promise.all([
+  fetch('election_data.json').then(function(r) { if (!r.ok) throw new Error('election_data: ' + r.status); return r.json(); }),
+  fetch('municipalities.json').then(function(r) { if (!r.ok) throw new Error('municipalities: ' + r.status); return r.json(); }),
+  fetch('chicago_election_data.json').then(function(r) { if (!r.ok) throw new Error('chicago_election_data: ' + r.status); return r.json(); }),
+  fetch('dupage_election_data.json').then(function(r) { if (!r.ok) throw new Error('dupage_election_data: ' + r.status); return r.json(); }),
+  fetch('dupage_municipalities.json').then(function(r) { if (!r.ok) throw new Error('dupage_municipalities: ' + r.status); return r.json(); }),
+  fetch('chicago_community_areas.json').then(function(r) { if (!r.ok) throw new Error('chicago_community_areas: ' + r.status); return r.json(); }),
+  fetch('county_boundaries.json').then(function(r) { if (!r.ok) throw new Error('county_boundaries: ' + r.status); return r.json(); }),
+  fetch('lake_election_data.json').then(function(r) { if (!r.ok) throw new Error('lake_election_data: ' + r.status); return r.json(); }),
+  fetch('lake_municipalities.json').then(function(r) { if (!r.ok) throw new Error('lake_municipalities: ' + r.status); return r.json(); }),
+  fetch('mchenry_election_data.json').then(function(r) { if (!r.ok) throw new Error('mchenry_election_data: ' + r.status); return r.json(); }),
+  fetch('mchenry_municipalities.json').then(function(r) { if (!r.ok) throw new Error('mchenry_municipalities: ' + r.status); return r.json(); }),
+  fetch('will_election_data.json').then(function(r) { if (!r.ok) throw new Error('will_election_data: ' + r.status); return r.json(); }),
+  fetch('will_municipalities.json').then(function(r) { if (!r.ok) throw new Error('will_municipalities: ' + r.status); return r.json(); }),
+  fetch('kane_election_data.json').then(function(r) { if (!r.ok) throw new Error('kane_election_data: ' + r.status); return r.json(); }),
+  fetch('kane_municipalities.json').then(function(r) { if (!r.ok) throw new Error('kane_municipalities: ' + r.status); return r.json(); }),
+  fetch('congressional_districts.json').then(function(r) { if (!r.ok) throw new Error('congressional_districts: ' + r.status); return r.json(); }),
+  fetch('municipal_weights.json').then(function(r) { if (!r.ok) throw new Error('municipal weights: ' + r.status); return r.json(); }),
+  fetch('chicago_wards.json').then(function(r) { if (!r.ok) throw new Error('chicago_wards: ' + r.status); return r.json(); })
+]).then(function(results) {
+  var eData = results[0], muniData = results[1], chicagoData = results[2];
+  var dupageData = results[3], dupageMuniData = results[4], communityData = results[5];
+  var countyBoundaries = results[6];
+  var lakeData = results[7], lakeMuniData = results[8];
+  var mchenryData = results[9], mchenryMuniData = results[10];
+  var willData = results[11], willMuniData = results[12];
+  var kaneData = results[13], kaneMuniData = results[14];
+  var congressionalDistricts = results[15];
+  municipalWeights = results[16];
+  var wardData = results[17];
+
+  // Compute winner_pct and total for Chicago features (same as Suburban Cook format)
+  chicagoData.features.forEach(function(f) {
+    var p = f.properties;
+    allRaces.forEach(function(race) {
+      if (!p['has_' + race]) return;
+      var cfg = RACE_CONFIG[race];
+      var total = 0;
+      cfg.candidates.forEach(function(c) { total += p[cfg.prefix + c] || 0; });
+      p[cfg.prefix + 'total'] = total;
+      var winner = p[cfg.prefix + 'winner'];
+      var winnerVotes = p[cfg.prefix + winner] || 0;
+      p[cfg.prefix + 'winner_pct'] = total > 0 ? parseFloat((winnerVotes / total * 100).toFixed(1)) : 0;
+    });
+  });
+
+  // Merge Chicago, DuPage, Lake, and McHenry features into election data
+  eData.features = eData.features.concat(chicagoData.features).concat(dupageData.features).concat(lakeData.features).concat(mchenryData.features).concat(willData.features).concat(kaneData.features);
+  // Merge DuPage, Lake, McHenry, and Will municipality boundaries
+  muniData.features = muniData.features.concat(dupageMuniData.features).concat(lakeMuniData.features).concat(mchenryMuniData.features).concat(willMuniData.features).concat(kaneMuniData.features);
+  muniData.features.forEach(function(f) {
+    var aliases = {'Saint Charles':'St Charles', 'Mchenry':'McHenry', 'Mccullom Lake':'McCullom Lake'};
+    f.properties.name = aliases[f.properties.name] || f.properties.name;
+  });
+  electionData = eData;
+
+  // Recompute winners with tie-breaking: candidate listed first in RACE_CONFIG wins ties
+  electionData.features.forEach(function(f) {
+    var p = f.properties;
+    allRaces.forEach(function(race) {
+      if (!p['has_' + race]) return;
+      var cfg = RACE_CONFIG[race];
+      if (!cfg) return;
+      var bestVotes = -1, bestIdx = 999, bestName = null;
+      cfg.candidates.forEach(function(c, idx) {
+        var v = p[cfg.prefix + c] || 0;
+        if (v > bestVotes || (v === bestVotes && idx < bestIdx)) {
+          bestVotes = v; bestIdx = idx; bestName = c;
+        }
+      });
+      if (bestName && bestVotes > 0) {
+        var total = p[cfg.prefix + 'total'] || 0;
+        p[cfg.prefix + 'winner'] = bestName;
+        p[cfg.prefix + 'winner_pct'] = total > 0 ? parseFloat((bestVotes / total * 100).toFixed(1)) : 0;
+      } else {
+        // No votes cast — clear stale winner data so precinct shows as no-data
+        delete p[cfg.prefix + 'winner'];
+        delete p[cfg.prefix + 'winner_pct'];
+      }
+    });
+  });
+
+  // Build set of candidates who won at least one precinct
+  electionData.features.forEach(function(f) {
+    var p = f.properties;
+    allRaces.forEach(function(race) {
+      if (p['has_' + race] && p[race + '_winner']) {
+        precinctWinners[race].add(p[race + '_winner']);
+      }
+    });
+  });
+
+  geoLayer = L.geoJSON(eData, { style: getStyle, onEachFeature: onEachFeature }).addTo(map);
+  map.fitBounds(geoLayer.getBounds());
+  updatePointerEvents();
+  buildLegend();
+  buildMuniList();
+
+  // Compute area-weighted centroid for each municipality (handles multi-county municipalities)
+  function polyArea(ring) {
+    var a = 0;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      a += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+    }
+    return Math.abs(a) / 2;
+  }
+  function polyCentroid(ring) {
+    var cx = 0, cy = 0, a = 0;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var f = ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+      cx += (ring[j][0] + ring[i][0]) * f;
+      cy += (ring[j][1] + ring[i][1]) * f;
+      a += f;
+    }
+    a = a / 2;
+    if (Math.abs(a) < 1e-10) return null;
+    return [cx / (6 * a), cy / (6 * a)];
+  }
+  var muniPolys = {};
+  muniData.features.forEach(function(f) {
+    var name = f.properties.name;
+    if (!name) return;
+    if (!muniPolys[name]) muniPolys[name] = [];
+    var rings = f.geometry.type === 'MultiPolygon'
+      ? f.geometry.coordinates.map(function(p) { return p[0]; })
+      : (f.geometry.type === 'Polygon' ? [f.geometry.coordinates[0]] : []);
+    rings.forEach(function(ring) {
+      var a = polyArea(ring);
+      var c = polyCentroid(ring);
+      if (c && a > 0) muniPolys[name].push({ area: a, centroid: c });
+    });
+  });
+  var muniCentroids = {};
+  Object.keys(muniPolys).forEach(function(name) {
+    var parts = muniPolys[name];
+    if (parts.length === 0) return;
+    var totalArea = 0, wLng = 0, wLat = 0;
+    parts.forEach(function(p) {
+      totalArea += p.area;
+      wLng += p.centroid[0] * p.area;
+      wLat += p.centroid[1] * p.area;
+    });
+    muniCentroids[name] = [wLat / totalArea, wLng / totalArea];
+  });
+
+  muniLayerRef = L.geoJSON(muniData, {
+    style: { fillColor: 'transparent', fillOpacity: 0, weight: 1.5, color: '#1a1a2e', opacity: 0.5 },
+    interactive: false, pane: 'muniPane'
+  }).addTo(map);
+
+  // Add a single label marker per municipality at combined centroid (skip Chicago)
+  var muniLabelMarkers = {};
+  Object.keys(muniCentroids).forEach(function(name) {
+    if (name === 'Chicago') return;
+    var latlng = muniCentroids[name];
+    var marker = L.marker(latlng, {
+      icon: L.divIcon({ className: 'muni-label', html: name, iconSize: null }),
+      interactive: false, pane: 'muniPane'
+    }).addTo(map);
+    muniLabelMarkers[name] = marker;
+  });
+
+  // Community area boundaries
+  communityLayerRef = L.geoJSON(communityData, {
+    style: { fillColor: 'transparent', fillOpacity: 0, weight: 1.5, color: '#8b4513', opacity: 0.6 },
+    interactive: false, pane: 'muniPane',
+    onEachFeature: function(feature, layer) {
+      if (feature.properties.name) {
+        layer.bindTooltip(feature.properties.name, {
+          permanent: true, direction: 'center', className: 'muni-label'
+        });
+      }
+    }
+  });
+
+  // Ward boundaries
+  var wardLabelMarkers = {};
+  wardLayerRef = L.geoJSON(wardData, {
+    style: { fillColor: 'transparent', fillOpacity: 0, weight: 1.5, color: '#8b4513', opacity: 0.6 },
+    interactive: false, pane: 'muniPane',
+    onEachFeature: function(feature, layer) {
+      var p = feature.properties;
+      if (p.name && p.label_lat != null && p.label_lon != null) {
+        var marker = L.marker([p.label_lat, p.label_lon], {
+          icon: L.divIcon({ className: 'muni-label', html: p.name, iconSize: null }),
+          interactive: false, pane: 'muniPane'
+        });
+        wardLabelMarkers[p.name] = marker;
+        layer._wardLabelMarker = marker;
+      }
+    }
+  });
+
+  // Build communityAreasPerRace: for each race, which community areas have Chicago precincts
+  (function() {
+    // Point-in-polygon ray casting
+    function pointInRing(pt, ring) {
+      var x = pt[0], y = pt[1], inside = false;
+      for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        var xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+      }
+      return inside;
+    }
+    function pointInPolygon(pt, geom) {
+      var coords = geom.coordinates;
+      if (geom.type === 'Polygon') {
+        return pointInRing(pt, coords[0]);
+      } else if (geom.type === 'MultiPolygon') {
+        for (var i = 0; i < coords.length; i++) {
+          if (pointInRing(pt, coords[i][0])) return true;
+        }
+      }
+      return false;
+    }
+    // Compute centroid of a polygon (average of exterior ring)
+    function centroidOf(geom) {
+      if (!geom || !geom.coordinates || !geom.coordinates[0]) return [0, 0];
+      var ring = geom.type === 'MultiPolygon' ? geom.coordinates[0][0] : geom.coordinates[0];
+      if (!ring || ring.length === 0) return [0, 0];
+      var sx = 0, sy = 0;
+      for (var i = 0; i < ring.length; i++) { sx += ring[i][0]; sy += ring[i][1]; }
+      return [sx / ring.length, sy / ring.length];
+    }
+    // For each Chicago precinct, find its community area
+    var precinctCA = []; // [{races: Set, centroid: [lng,lat]}]
+    electionData.features.forEach(function(f) {
+      var p = f.properties;
+      if (p.jurisdiction !== 'chicago') return;
+      var races = new Set();
+      allRaces.forEach(function(r) { if (p['has_' + r]) races.add(r); });
+      if (races.size === 0) return;
+      precinctCA.push({ races: races, centroid: centroidOf(f.geometry) });
+    });
+    // For each community area, check which precincts fall in it
+    communityData.features.forEach(function(ca) {
+      var caName = ca.properties.name;
+      var caRaces = new Set();
+      precinctCA.forEach(function(pc) {
+        if (pointInPolygon(pc.centroid, ca.geometry)) {
+          pc.races.forEach(function(r) { caRaces.add(r); });
+        }
+      });
+      communityAreasPerRace[caName] = caRaces;
+    });
+  })();
+
+  window.updateCommunityAreas = function() {
+    var enabled = document.getElementById('community-toggle').checked;
+    var show = enabled && map.getZoom() >= 12;
+    // Build set of community areas in active race
+    var activeCAs = new Set();
+    activeRaces.forEach(function(race) {
+      for (var ca in communityAreasPerRace) {
+        if (communityAreasPerRace[ca].has(race)) activeCAs.add(ca);
+      }
+    });
+    if (enabled && !map.hasLayer(communityLayerRef)) {
+      communityLayerRef.addTo(map);
+    } else if (!enabled && map.hasLayer(communityLayerRef)) {
+      communityLayerRef.removeFrom(map);
+    }
+    if (communityLayerRef) {
+      communityLayerRef.eachLayer(function(layer) {
+        var caName = layer.feature.properties.name;
+        var inDistrict = enabled && activeCAs.has(caName);
+        layer.setStyle({
+          weight: inDistrict ? 1.5 : 0,
+          opacity: inDistrict ? 0.6 : 0
+        });
+        var tip = layer.getTooltip();
+        if (tip) {
+          var el = tip.getElement();
+          if (el) el.style.display = (show && inDistrict) ? '' : 'none';
+        }
+      });
+    }
+  };
+
+  // Build wardsPerRace: for each ward, which races have precincts in it
+  wardsPerRace = {};
+  electionData.features.forEach(function(f) {
+    var p = f.properties;
+    if (p.jurisdiction !== 'chicago') return;
+    // Extract ward from name "CHICAGO W-P" or "CHICAGO W-P_CDx"
+    var m = p.name.match(/^CHICAGO (\d+)-/);
+    if (!m) return;
+    var wardNum = parseInt(m[1]);
+    var wardName = 'Ward ' + wardNum;
+    if (!wardsPerRace[wardName]) wardsPerRace[wardName] = new Set();
+    allRaces.forEach(function(r) { if (p['has_' + r]) wardsPerRace[wardName].add(r); });
+  });
+
+  window.updateWards = function() {
+    var enabled = document.getElementById('ward-toggle').checked;
+    var show = enabled && map.getZoom() >= 12;
+    // Build set of wards in active race
+    var activeWards = new Set();
+    activeRaces.forEach(function(race) {
+      for (var w in wardsPerRace) {
+        if (wardsPerRace[w].has(race)) activeWards.add(w);
+      }
+    });
+    if (enabled && !map.hasLayer(wardLayerRef)) {
+      wardLayerRef.addTo(map);
+    } else if (!enabled && map.hasLayer(wardLayerRef)) {
+      wardLayerRef.removeFrom(map);
+    }
+    if (wardLayerRef) {
+      wardLayerRef.eachLayer(function(layer) {
+        var wName = layer.feature.properties.name;
+        var inDistrict = enabled && activeWards.has(wName);
+        layer.setStyle({
+          weight: inDistrict ? 1.5 : 0,
+          opacity: inDistrict ? 0.6 : 0
+        });
+        // Show/hide label marker
+        var marker = wardLabelMarkers[wName];
+        if (marker) {
+          if (show && inDistrict) {
+            if (!map.hasLayer(marker)) marker.addTo(map);
+          } else {
+            if (map.hasLayer(marker)) marker.removeFrom(map);
+          }
+        }
+      });
+    }
+  };
+
+  // County boundary outlines
+  var chicagoBorderLayer = null;
+  var countyBorderLayers = {};
+  var countyBorderLayer = L.geoJSON(countyBoundaries, {
+    style: function(feature) {
+      if (feature.properties.faint) {
+        // Chicago outline — hidden by default, toggle controls visibility
+        return { fillColor: 'transparent', fillOpacity: 0, weight: 0, opacity: 0 };
+      }
+      return { fillColor: 'transparent', fillOpacity: 0, weight: 3, color: '#1a1a2e', opacity: 0.7, dashArray: '8,4' };
+    },
+    interactive: false, pane: 'muniPane',
+    onEachFeature: function(feature, layer) {
+      if (feature.properties.faint) chicagoBorderLayer = layer;
+      countyBorderLayers[feature.properties.name] = layer;
+    }
+  }).addTo(map);
+
+  // Congressional district boundary outline
+  var cdBorderLayers = {};
+  var cdBorderGroup = L.geoJSON(congressionalDistricts, {
+    style: { fillColor: 'transparent', fillOpacity: 0, weight: 0, opacity: 0 },
+    interactive: false, pane: 'muniPane',
+    onEachFeature: function(feature, layer) {
+      cdBorderLayers[feature.properties.cd] = layer;
+    }
+  }).addTo(map);
+
+  // Clip precinct layer to active CD boundary using SVG clipPath
+  var cdClipId = 'cd-clip-path';
+  var activeClipCD = null;
+
+  function updateCDClip() {
+    var overlayPane = map.getPane('overlayPane');
+    var svg = overlayPane ? overlayPane.querySelector('svg') : null;
+    if (!svg) return;
+
+    // Remove existing clipPath
+    var existing = svg.querySelector('#' + cdClipId);
+    if (existing) existing.remove();
+
+    var activeCD = null;
+    for (var race of activeRaces) {
+      if (RACE_CONFIG[race].cd) activeCD = RACE_CONFIG[race].cd;
+    }
+    activeClipCD = activeCD;
+
+    if (!activeCD) {
+      // Remove clip from the SVG root g
+      var g = svg.querySelector('g');
+      if (g) g.removeAttribute('clip-path');
+      return;
+    }
+
+    var cdFeature = congressionalDistricts.features.find(function(f) { return f.properties.cd === activeCD; });
+    if (!cdFeature) return;
+
+    var coords = cdFeature.geometry.coordinates[0];
+    // Convert geo coords to SVG layer points
+    var points = coords.map(function(c) {
+      var pt = map.latLngToLayerPoint([c[1], c[0]]);
+      return pt.x + ',' + pt.y;
+    }).join(' ');
+
+    // Create SVG clipPath element
+    var ns = 'http://www.w3.org/2000/svg';
+    var clipPath = document.createElementNS(ns, 'clipPath');
+    clipPath.setAttribute('id', cdClipId);
+    var polygon = document.createElementNS(ns, 'polygon');
+    polygon.setAttribute('points', points);
+    clipPath.appendChild(polygon);
+
+    // Add defs if needed
+    var defs = svg.querySelector('defs');
+    if (!defs) {
+      defs = document.createElementNS(ns, 'defs');
+      svg.insertBefore(defs, svg.firstChild);
+    }
+    defs.appendChild(clipPath);
+
+    // Apply clip to the SVG root g
+    var g = svg.querySelector('g');
+    if (g) g.setAttribute('clip-path', 'url(#' + cdClipId + ')');
+  }
+
+  // Update clip on zoom/pan since SVG coordinates change
+  map.on('moveend zoomend', function() {
+    if (activeClipCD) updateCDClip();
+  });
+
+  window.updateCDBorder = function() {
+    var activeCD = null;
+    for (var race of activeRaces) {
+      var cfg = RACE_CONFIG[race];
+      if (cfg.cd) activeCD = cfg.cd;
+    }
+    updateCDClip();
+    Object.keys(cdBorderLayers).forEach(function(cd) {
+      if (cd === activeCD) {
+        cdBorderLayers[cd].setStyle({
+          fillColor: 'transparent', fillOpacity: 0,
+          weight: 2.5, color: '#d32f2f', opacity: 0.85
+        });
+      } else {
+        cdBorderLayers[cd].setStyle({
+          fillColor: 'transparent', fillOpacity: 0,
+          weight: 0, opacity: 0
+        });
+      }
+    });
+  };
+
+  // County labels
+  var countyLabels = [];
+  var countyLabelDefs = [
+    { name: 'Cook', center: [41.85, -87.77], checkCounties: ['cook', 'chicago'] },
+    { name: 'DuPage', center: [41.85, -88.09], checkCounties: ['dupage'] },
+    { name: 'Lake', center: [42.33, -87.98], checkCounties: ['lake'] },
+    { name: 'McHenry', center: [42.33, -88.44], checkCounties: ['mchenry'] },
+    { name: 'Will', center: [41.47, -87.88], checkCounties: ['will'] },
+    { name: 'Kane', center: [41.94, -88.43], checkCounties: ['kane'] }
+  ];
+  countyLabelDefs.forEach(function(def) {
+    var center = def.center;
+    var label = L.marker(center, {
+      icon: L.divIcon({
+        className: 'county-label',
+        html: '<span>' + def.name + '</span>',
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      }),
+      interactive: false,
+      pane: 'countyLabelPane'
+    }).addTo(map);
+    label._checkCounties = def.checkCounties;
+    countyLabels.push(label);
+  });
+
+  window.updateCountyLabels = function() {
+    var zoom = map.getZoom();
+    var show = zoom >= 9 && zoom <= 11;
+    var fontSize = zoom <= 9 ? 11 : (zoom <= 10 ? 13 : 15);
+    countyLabels.forEach(function(label) {
+      var el = label.getElement();
+      if (!el) return;
+      var countyOn = label._checkCounties.some(function(c) { return activeCounties.has(c); });
+      el.style.display = (show && countyOn) ? '' : 'none';
+      var span = el.querySelector('span');
+      if (span) span.style.fontSize = fontSize + 'px';
+    });
+  };
+  window.updateCountyLabels();
+
+  window.updateChicagoBorder = function() {
+    if (!chicagoBorderLayer) return;
+    var outlineOn = document.getElementById('chicago-outline-toggle').checked;
+    if (!outlineOn) {
+      chicagoBorderLayer.setStyle({ fillColor: 'transparent', fillOpacity: 0, weight: 0, opacity: 0 });
+    } else {
+      chicagoBorderLayer.setStyle({ fillColor: 'transparent', fillOpacity: 0, weight: 2.5, color: '#8b4513', opacity: 0.7, dashArray: '8,4' });
+    }
+    // Hide/show Cook and DuPage borders based on county toggles
+    var cookLayer = countyBorderLayers['Cook County'];
+    if (cookLayer) {
+      var cookOn = activeCounties.has('cook') || activeCounties.has('chicago');
+      cookLayer.setStyle(cookOn ? { fillColor: 'transparent', fillOpacity: 0, weight: 3, color: '#1a1a2e', opacity: 0.7, dashArray: '8,4' } : { fillColor: 'transparent', fillOpacity: 0, weight: 2, color: '#1a1a2e', opacity: 0.5, dashArray: '8,4' });
+    }
+    var dupageLayer = countyBorderLayers['DuPage County'];
+    if (dupageLayer) {
+      var dupageOn = activeCounties.has('dupage');
+      dupageLayer.setStyle(dupageOn ? { fillColor: 'transparent', fillOpacity: 0, weight: 3, color: '#1a1a2e', opacity: 0.7, dashArray: '8,4' } : { fillColor: 'transparent', fillOpacity: 0, weight: 2, color: '#1a1a2e', opacity: 0.5, dashArray: '8,4' });
+    }
+    var lakeLayer = countyBorderLayers['Lake County'];
+    if (lakeLayer) {
+      var lakeOn = activeCounties.has('lake');
+      lakeLayer.setStyle(lakeOn ? { fillColor: 'transparent', fillOpacity: 0, weight: 3, color: '#1a1a2e', opacity: 0.7, dashArray: '8,4' } : { fillColor: 'transparent', fillOpacity: 0, weight: 2, color: '#1a1a2e', opacity: 0.5, dashArray: '8,4' });
+    }
+    var mchenryLayer = countyBorderLayers['McHenry County'];
+    if (mchenryLayer) {
+      var mchenryOn = activeCounties.has('mchenry');
+      mchenryLayer.setStyle(mchenryOn ? { fillColor: 'transparent', fillOpacity: 0, weight: 3, color: '#1a1a2e', opacity: 0.7, dashArray: '8,4' } : { fillColor: 'transparent', fillOpacity: 0, weight: 2, color: '#1a1a2e', opacity: 0.5, dashArray: '8,4' });
+    }
+    var willLayer = countyBorderLayers['Will County'];
+    if (willLayer) {
+      var willOn = activeCounties.has('will');
+      willLayer.setStyle(willOn ? { fillColor: 'transparent', fillOpacity: 0, weight: 3, color: '#1a1a2e', opacity: 0.7, dashArray: '8,4' } : { fillColor: 'transparent', fillOpacity: 0, weight: 2, color: '#1a1a2e', opacity: 0.5, dashArray: '8,4' });
+    }
+    var kaneLayer = countyBorderLayers['Kane County'];
+    if (kaneLayer) {
+      var kaneOn = activeCounties.has('kane');
+      kaneLayer.setStyle(kaneOn ? { fillColor: 'transparent', fillOpacity: 0, weight: 3, color: '#1a1a2e', opacity: 0.7, dashArray: '8,4' } : { fillColor: 'transparent', fillOpacity: 0, weight: 2, color: '#1a1a2e', opacity: 0.5, dashArray: '8,4' });
+    }
+  };
+
+  window.updateMuniBoundaries = function() {
+    var enabled = document.getElementById('muni-toggle').checked;
+    var showLabels = enabled && map.getZoom() >= 12;
+    // Build union of munis across all active races
+    var activeMunis = new Set();
+    activeRaces.forEach(function(race) {
+      if (munisPerRace[race]) {
+        munisPerRace[race].forEach(function(m) { activeMunis.add(m); });
+      }
+    });
+    muniLayerRef.eachLayer(function(layer) {
+      var muniName = layer.feature.properties.name;
+      var isHighlighted = highlightedMuniLayers.indexOf(layer) >= 0;
+      var inDistrict = enabled && activeMunis.has(muniName);
+      if (isHighlighted) {
+        layer.setStyle({ weight: 3, color: '#ff0000', opacity: 0.9, dashArray: '6,4' });
+      } else {
+        layer.setStyle({
+          weight: inDistrict ? 1.5 : 0,
+          color: '#1a1a2e',
+          opacity: inDistrict ? 0.5 : 0
+        });
+      }
+    });
+    // Show/hide municipality label markers — only at zoom 12+
+    Object.keys(muniLabelMarkers).forEach(function(name) {
+      var el = muniLabelMarkers[name].getElement();
+      if (el) el.style.display = (showLabels && activeMunis.has(name)) ? '' : 'none';
+    });
+  }
+  map.on('zoomend', function() {
+    window.updateMuniBoundaries();
+    window.updateCommunityAreas();
+    window.updateWards();
+    window.updateCountyLabels();
+    if (geoLayer) { geoLayer.setStyle(getStyle); updatePointerEvents(); }
+  });
+  window.updateMuniBoundaries();
+  window.updateCommunityAreas();
+  window.updateWards();
+  window.updateChicagoBorder();
+  window.updateCDBorder();
+}).catch(function(err) { console.error('Load error:', err); alert('Failed to load data: ' + err.message); });
+
+// Municipality search and aggregation
+var allMunis = [];
+
+// Track which municipalities have precincts in each race
+var munisPerRace = {}, municipalWeights = {}, municipalRows = {};
+
+function municipalShares(p, race) {
+  var county = getJurisdiction(p);
+  if (county === 'chicago') return {Chicago: 1};
+  var name = RACE_CONFIG[race].cd ? p.name : p.name.replace(/_CD\d+$/, '');
+  return municipalWeights[county][name] || {};
+}
+
+function municipalityFor(p, race) {
+  var shares = municipalShares(p, race);
+  if (shares[p.municipality]) return p.municipality;
+  return Object.keys(shares).sort(function(a,b) {return shares[b]-shares[a];})[0];
+}
+
+function buildMuniList() {
+  if (!electionData) return;
+  allRaces.forEach(function(race) {
+    var cfg = RACE_CONFIG[race], seen = new Set(), towns = new Map();
+    electionData.features.forEach(function(f) {
+      var p = f.properties, county = getJurisdiction(p);
+      if (!p[cfg.flag] || !activeCounties.has(county)) return;
+      var key = county + '|' + p.name.replace(/_CD\d+$/, '');
+      if (seen.has(key)) return;
+      seen.add(key);
+      var shares = municipalShares(p, race);
+      Object.keys(shares).forEach(function(name) {
+        if (!towns.has(name)) towns.set(name, []);
+        towns.get(name).push({props:p, share:shares[name]});
+      });
+    });
+    municipalRows[race] = towns;
+    munisPerRace[race] = new Set(towns.keys());
+  });
+  updateMuniListForRace();
+}
+
+function updateMuniListForRace() {
+  var muniSet = new Set();
+  activeRaces.forEach(function(race) {
+    if (munisPerRace[race]) {
+      munisPerRace[race].forEach(function(m) { muniSet.add(m); });
+    }
+  });
+  allMunis = Array.from(muniSet).sort();
+}
+
+function getMuniTotals(muniName, race) {
+  var cfg = RACE_CONFIG[race];
+  var totals = {};
+  cfg.candidates.forEach(function(c) { totals[c] = 0; });
+  var registered = 0, ballots = 0, partial = 0;
+  var rows = municipalRows[race].get(muniName) || [];
+  rows.forEach(function(row) {
+    var p = row.props, share = row.share;
+    if (share < 1) partial++;
+    registered += (p[cfg.prefix + 'registered'] || 0) * share;
+    ballots += (p[cfg.prefix + 'ballots'] || 0) * share;
+    cfg.candidates.forEach(function(c) {
+      totals[c] += (p[cfg.prefix + c] || 0) * share;
+    });
+  });
+  var total = 0;
+  cfg.candidates.forEach(function(c) {
+    totals[c] = Math.round(totals[c]);
+    total += totals[c];
+  });
+  return {totals:totals, total:total, registered:Math.round(registered), ballots:Math.round(ballots),
+          precinctCount:rows.length, partial:partial};
+}
+
+function showMuniPanel(muniName, pinned, race) {
+  if (!race) race = getMuniRace(muniName);
+  if (!race) { document.getElementById("muni-panel").style.display = "none"; return; }
+  var cfg = RACE_CONFIG[race];
+  var panel = document.getElementById("muni-panel");
+  var data = getMuniTotals(muniName, race);
+  if (data.precinctCount === 0) { panel.style.display = "none"; return; }
+  var maxCandidates = (race === 'race7') ? 6 : 4;
+
+  var cVotes = cfg.candidates
+    .map(function(c) { return { name: c, votes: data.totals[c] }; })
+    .sort(function(a, b) { return b.votes - a.votes; });
+  var maxV = cVotes[0].votes;
+  var winner = cVotes[0].name;
+  var winnerPct = data.total > 0 ? (cVotes[0].votes / data.total * 100).toFixed(1) : 0;
+  var winnerColor = getCandidateColor(winner, race);
+
+  var rows = "";
+  var shown = 0;
+  cVotes.forEach(function(cv) {
+    if (cv.votes === 0 || shown >= maxCandidates) return;
+    var pct = data.total > 0 ? (cv.votes / data.total * 100).toFixed(1) : 0;
+    var barW = maxV > 0 ? (cv.votes / maxV * 100) : 0;
+    rows += '<tr><td>' + cv.name + '</td><td class="bar-cell"><div class="info-bar" style="width:' +
+      barW + '%;background:' + getCandidateColor(cv.name, race) + '"></div></td><td>' +
+      cv.votes.toLocaleString() + ' (' + pct + '%)</td></tr>';
+    shown++;
+  });
+
+  var turnout = data.registered > 0 ? (data.ballots / data.registered * 100).toFixed(1) : "—";
+
+  panel.innerHTML = '<button class="close-btn" onclick="document.getElementById(\'muni-panel\').style.display=\'none\';document.getElementById(\'info-panel\').style.display=\'none\';selectedMuni=null;document.getElementById(\'muni-search\').value=\'\';clearMuniHighlight()">&times;</button>' +
+    '<h3>' + muniName + '</h3>' +
+    '<div class="muni-precincts">' + data.precinctCount + (data.precinctCount===1?' precinct':' precincts') +
+    (data.partial ? ' · '+data.partial+' partial<br>Estimated using 2020 block population' : '') + '</div>' +
+    '<div class="meta">' + cfg.title + ' · '+data.total.toLocaleString()+' votes</div>' +
+    '<div class="winner-tag" style="background:' + winnerColor + '">' + winner + ' — ' + winnerPct + '%</div>' +
+    '<table>' + rows + '</table>' +
+    (data.registered > 0 && data.registered >= data.ballots
+      ? '<div class="meta">Registered: ' + data.registered.toLocaleString() +
+        ' &nbsp;|&nbsp; Ballots: ' + data.ballots.toLocaleString() +
+        ' &nbsp;|&nbsp; Turnout: ' + turnout + '%</div>'
+      : '');
+  panel.style.display = "block";
+}
+
+var highlightedMuniLayers = [];
+function highlightMuni(muniName) {
+  clearMuniHighlight();
+  if (muniLayerRef) {
+    muniLayerRef.eachLayer(function(layer) {
+      if (layer.feature.properties.name === muniName) {
+        layer.setStyle({ weight: 3, color: '#ff0000', opacity: 0.9, dashArray: '6,4' });
+        layer.bringToFront();
+        highlightedMuniLayers.push(layer);
+      }
+    });
+  }
+}
+function clearMuniHighlight() {
+  highlightedMuniLayers.forEach(function(layer) {
+    layer.setStyle({ weight: 1.5, color: '#1a1a2e', opacity: 0.5 });
+  });
+  highlightedMuniLayers = [];
+}
+
+function zoomToMuni(muniName) {
+  // Combine bounds across all polygons for this municipality
+  if (muniLayerRef) {
+    var bounds = L.latLngBounds([]);
+    muniLayerRef.eachLayer(function(layer) {
+      if (layer.feature.properties.name === muniName) {
+        bounds.extend(layer.getBounds());
+      }
+    });
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [50, 50], maxZoom: 14 });
+      return;
+    }
+  }
+  // Fallback: compute bounds from precinct features (for Chicago)
+  var bounds = L.latLngBounds([]);
+  electionData.features.forEach(function(f) {
+    if (f.properties.municipality === muniName) {
+      var layer = L.geoJSON(f);
+      bounds.extend(layer.getBounds());
+    }
+  });
+  if (bounds.isValid()) {
+    map.fitBounds(bounds, { padding: [50, 50] });
+  }
+}
+
+var searchInput = document.getElementById('muni-search');
+var dropdown = document.getElementById('muni-dropdown');
+var selectedMuni = null;
+
+searchInput.addEventListener('input', function() {
+  var q = this.value.toLowerCase().trim();
+  if (q.length === 0) { dropdown.style.display = 'none'; return; }
+  var matches = allMunis.filter(function(m) { return m.toLowerCase().indexOf(q) >= 0; });
+  matches.sort(function(a, b) {
+    var aStarts = a.toLowerCase().indexOf(q) === 0 ? 0 : 1;
+    var bStarts = b.toLowerCase().indexOf(q) === 0 ? 0 : 1;
+    return aStarts - bStarts || a.localeCompare(b);
+  });
+  if (matches.length === 0) { dropdown.style.display = 'none'; return; }
+  dropdown.innerHTML = matches.slice(0, 10).map(function(m) {
+    return '<div class="muni-option">' + m + '</div>';
+  }).join('');
+  dropdown.style.display = 'block';
+  dropdown.querySelectorAll('.muni-option').forEach(function(opt) {
+    opt.addEventListener('click', function() {
+      var name = this.textContent;
+      searchInput.value = name;
+      dropdown.style.display = 'none';
+      selectedMuni = name;
+      showMuniPanel(name, true);
+      zoomToMuni(name);
+      highlightMuni(name);
+    });
+  });
+});
+
+searchInput.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') {
+    var q = this.value.toLowerCase().trim();
+    var match = allMunis.find(function(m) { return m.toLowerCase() === q; });
+    if (!match) match = allMunis.find(function(m) { return m.toLowerCase().indexOf(q) >= 0; });
+    if (match) {
+      searchInput.value = match;
+      dropdown.style.display = 'none';
+      selectedMuni = match;
+      showMuniPanel(match, true);
+      zoomToMuni(match);
+      highlightMuni(match);
+    }
+  }
+});
+
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.controls')) {
+    dropdown.style.display = 'none';
+    wardDropdown.style.display = 'none';
+  }
+});
+
+// Ward search and aggregation
+var allWards = [];
+for (var i = 1; i <= 50; i++) allWards.push('Ward ' + i);
+var selectedWard = null;
+
+var wardSearchInput = document.getElementById('ward-search');
+var wardDropdown = document.getElementById('ward-dropdown');
+var wardSearchContainer = document.getElementById('ward-search-container');
+
+function getWardTotals(wardNum, race) {
+  var cfg = RACE_CONFIG[race];
+  var totals = {};
+  cfg.candidates.forEach(function(c) { totals[c] = 0; });
+  var registered = 0, ballots = 0, precinctCount = 0, countedPrecincts = {};
+  electionData.features.forEach(function(f) {
+    var p = f.properties;
+    if (p.jurisdiction !== 'chicago' || !p[cfg.flag]) return;
+    var m = p.name.match(/^CHICAGO (\d+)-/);
+    if (!m || parseInt(m[1]) !== wardNum) return;
+    var baseName = p.name.replace(/_CD\d+$/, '');
+    if (!countedPrecincts[baseName]) {
+      countedPrecincts[baseName] = true;
+      precinctCount++;
+      registered += p[cfg.prefix + "registered"] || 0;
+      ballots += p[cfg.prefix + "ballots"] || 0;
+      cfg.candidates.forEach(function(c) {
+        totals[c] += p[cfg.prefix + c] || 0;
+      });
+    }
+  });
+  var total = 0;
+  cfg.candidates.forEach(function(c) { total += totals[c]; });
+  return { totals: totals, total: total, registered: registered, ballots: ballots, precinctCount: precinctCount };
+}
+
+function getWardRace(wardName) {
+  for (var race of activeRaces) {
+    if (wardsPerRace && wardsPerRace[wardName] && wardsPerRace[wardName].has(race)) return race;
+  }
+  return null;
+}
+
+function showWardPanel(wardName, pinned, race) {
+  if (!race) race = getWardRace(wardName);
+  if (!race) { document.getElementById("ward-panel").style.display = "none"; return; }
+  var wardNum = parseInt(wardName.replace('Ward ', ''));
+  var cfg = RACE_CONFIG[race];
+  var panel = document.getElementById("ward-panel");
+  var data = getWardTotals(wardNum, race);
+  if (data.precinctCount === 0) { panel.style.display = "none"; return; }
+  var maxCandidates = (race === 'race7') ? 6 : 4;
+
+  var cVotes = cfg.candidates
+    .map(function(c) { return { name: c, votes: data.totals[c] }; })
+    .sort(function(a, b) { return b.votes - a.votes; });
+  var maxV = cVotes[0].votes;
+  var winner = cVotes[0].name;
+  var winnerPct = data.total > 0 ? (cVotes[0].votes / data.total * 100).toFixed(1) : 0;
+  var winnerColor = getCandidateColor(winner, race);
+
+  var rows = "";
+  var shown = 0;
+  cVotes.forEach(function(cv) {
+    if (cv.votes === 0 || shown >= maxCandidates) return;
+    var pct = data.total > 0 ? (cv.votes / data.total * 100).toFixed(1) : 0;
+    var barW = maxV > 0 ? (cv.votes / maxV * 100) : 0;
+    rows += '<tr><td>' + cv.name + '</td><td class="bar-cell"><div class="info-bar" style="width:' +
+      barW + '%;background:' + getCandidateColor(cv.name, race) + '"></div></td><td>' +
+      cv.votes.toLocaleString() + ' (' + pct + '%)</td></tr>';
+    shown++;
+  });
+
+  var turnout = data.registered > 0 ? (data.ballots / data.registered * 100).toFixed(1) : "—";
+
+  panel.innerHTML = '<button class="close-btn" onclick="document.getElementById(\'ward-panel\').style.display=\'none\';document.getElementById(\'info-panel\').style.display=\'none\';selectedWard=null;document.getElementById(\'ward-search\').value=\'\';clearWardHighlight()">&times;</button>' +
+    '<h3>' + wardName + '</h3>' +
+    '<div class="muni-precincts">' + data.precinctCount + ' precincts</div>' +
+    '<div class="winner-tag" style="background:' + winnerColor + '">' + winner + ' — ' + winnerPct + '%</div>' +
+    '<table>' + rows + '</table>' +
+    (data.registered > 0 && data.registered >= data.ballots
+      ? '<div class="meta">Registered: ' + data.registered.toLocaleString() +
+        ' &nbsp;|&nbsp; Ballots: ' + data.ballots.toLocaleString() +
+        ' &nbsp;|&nbsp; Turnout: ' + turnout + '%</div>'
+      : '<div class="meta">Total votes: ' + data.total.toLocaleString() + '</div>');
+  panel.style.display = "block";
+}
+
+var highlightedWardLayers = [];
+function highlightWard(wardName) {
+  clearWardHighlight();
+  if (wardLayerRef) {
+    wardLayerRef.eachLayer(function(layer) {
+      if (layer.feature.properties.name === wardName) {
+        layer.setStyle({ weight: 3, color: '#ff0000', opacity: 0.9, dashArray: '6,4' });
+        layer.bringToFront();
+        highlightedWardLayers.push(layer);
+      }
+    });
+  }
+}
+function clearWardHighlight() {
+  highlightedWardLayers.forEach(function(layer) {
+    layer.setStyle({ weight: 1.5, color: '#8b4513', opacity: 0.6, dashArray: '' });
+  });
+  highlightedWardLayers = [];
+}
+
+function zoomToWard(wardName) {
+  if (wardLayerRef) {
+    var bounds = L.latLngBounds([]);
+    wardLayerRef.eachLayer(function(layer) {
+      if (layer.feature.properties.name === wardName) {
+        bounds.extend(layer.getBounds());
+      }
+    });
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [50, 50], maxZoom: 14 });
+    }
+  }
+}
+
+function selectWard(name) {
+  wardSearchInput.value = name;
+  wardDropdown.style.display = 'none';
+  selectedWard = name;
+  showWardPanel(name, true);
+  zoomToWard(name);
+  highlightWard(name);
+}
+
+wardSearchInput.addEventListener('input', function() {
+  var q = this.value.toLowerCase().trim();
+  if (q.length === 0) { wardDropdown.style.display = 'none'; return; }
+  // Filter wards in active race
+  var activeWardList = allWards.filter(function(w) { return wardsPerRace && wardsPerRace[w] && getWardRace(w); });
+  var matches = activeWardList.filter(function(w) { return w.toLowerCase().indexOf(q) >= 0; });
+  // Sort: numeric order
+  matches.sort(function(a, b) {
+    return parseInt(a.replace('Ward ', '')) - parseInt(b.replace('Ward ', ''));
+  });
+  if (matches.length === 0) { wardDropdown.style.display = 'none'; return; }
+  wardDropdown.innerHTML = matches.slice(0, 10).map(function(w) {
+    return '<div class="muni-option">' + w + '</div>';
+  }).join('');
+  wardDropdown.style.display = 'block';
+  wardDropdown.querySelectorAll('.muni-option').forEach(function(opt) {
+    opt.addEventListener('click', function() { selectWard(this.textContent); });
+  });
+});
+
+wardSearchInput.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') {
+    var q = this.value.trim();
+    // Try parsing as just a number
+    var num = parseInt(q.replace(/[^0-9]/g, ''));
+    var match = null;
+    if (num >= 1 && num <= 50) match = 'Ward ' + num;
+    if (!match) {
+      var activeWardList = allWards.filter(function(w) { return getWardRace(w); });
+      match = activeWardList.find(function(w) { return w.toLowerCase().indexOf(q.toLowerCase()) >= 0; });
+    }
+    if (match && getWardRace(match)) selectWard(match);
+  }
+});
+
+document.getElementById('muni-toggle').addEventListener('change', function() {
+  if (muniLayerRef) updateMuniBoundaries();
+});
+
+document.getElementById('community-toggle').addEventListener('change', function() {
+  if (this.checked) {
+    document.getElementById('ward-toggle').checked = false;
+    if (typeof updateWards === 'function') updateWards();
+    // Hide ward search, clear ward selection
+    wardSearchContainer.style.display = 'none';
+    wardSearchInput.value = '';
+    selectedWard = null;
+    document.getElementById('ward-panel').style.display = 'none';
+    clearWardHighlight();
+  }
+  if (typeof updateCommunityAreas === 'function') updateCommunityAreas();
+  if (typeof updateChicagoBorder === 'function') updateChicagoBorder();
+});
+
+document.getElementById('ward-toggle').addEventListener('change', function() {
+  if (this.checked) {
+    document.getElementById('community-toggle').checked = false;
+    if (typeof updateCommunityAreas === 'function') updateCommunityAreas();
+    wardSearchContainer.style.display = 'block';
+  } else {
+    wardSearchContainer.style.display = 'none';
+    wardSearchInput.value = '';
+    selectedWard = null;
+    document.getElementById('ward-panel').style.display = 'none';
+    clearWardHighlight();
+  }
+  if (typeof updateWards === 'function') updateWards();
+  if (typeof updateChicagoBorder === 'function') updateChicagoBorder();
+});
+
+document.getElementById('chicago-outline-toggle').addEventListener('change', function() {
+  if (typeof updateChicagoBorder === 'function') updateChicagoBorder();
+});
+
+// County toggles
+document.querySelectorAll('.county-toggle').forEach(function(cb) {
+  cb.addEventListener('change', function() {
+    activeCounties.clear();
+    document.querySelectorAll('.county-toggle:checked').forEach(function(c) {
+      activeCounties.add(c.value);
+    });
+    applyCountyChange();
+  });
+});
+
+function updateCountySelectToggle() {
+  var allCount = document.querySelectorAll('.county-toggle').length;
+  var checkedCount = document.querySelectorAll('.county-toggle:checked').length;
+  document.getElementById('county-select-toggle').textContent = checkedCount > 0 ? 'Deselect all' : 'Select all';
+}
+
+function applyCountyChange() {
+  if (geoLayer) { geoLayer.setStyle(getStyle); updatePointerEvents(); }
+  buildLegend();
+  buildMuniList();
+  if (selectedMuni && getMuniRace(selectedMuni)) {
+    showMuniPanel(selectedMuni, true);
+  } else {
+    selectedMuni = null;
+    clearMuniHighlight();
+    searchInput.value = '';
+    document.getElementById('muni-panel').style.display = 'none';
+  }
+  if (muniLayerRef) updateMuniBoundaries();
+  if (typeof updateChicagoBorder === 'function') updateChicagoBorder();
+  if (typeof updateCountyLabels === 'function') updateCountyLabels();
+  document.getElementById("info-panel").style.display = "none";
+  if (selectedPrecinctLayer) { geoLayer.resetStyle(selectedPrecinctLayer); }
+  selectedPrecinct = null;
+  selectedPrecinctLayer = null;
+  updateCountySelectToggle();
+}
+
+document.getElementById('county-select-toggle').addEventListener('click', function(e) {
+  e.preventDefault();
+  var anyChecked = document.querySelectorAll('.county-toggle:checked').length > 0;
+  if (anyChecked) {
+    activeCounties.clear();
+    document.querySelectorAll('.county-toggle').forEach(function(c) { c.checked = false; });
+  } else {
+    document.querySelectorAll('.county-toggle').forEach(function(c) { c.checked = true; activeCounties.add(c.value); });
+  }
+  applyCountyChange();
+});
+
+document.querySelectorAll('.race-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    var race = this.dataset.race;
+    activeRaces.clear();
+    activeRaces.add(race);
+
+    // Update button states
+    document.querySelectorAll('.race-btn').forEach(function(b) {
+      b.classList.toggle('active', activeRaces.has(b.dataset.race));
+    });
+
+    if (geoLayer) { geoLayer.setStyle(getStyle); updatePointerEvents(); }
+    buildLegend();
+    updateMuniListForRace();
+    document.getElementById("info-panel").style.display = "none";
+    // Clear selected muni if it's not in any active district
+    if (selectedMuni) {
+      var muniRace = getMuniRace(selectedMuni);
+      if (!muniRace) {
+        selectedMuni = null;
+        document.getElementById('muni-search').value = '';
+        document.getElementById('muni-panel').style.display = 'none';
+      } else {
+        showMuniPanel(selectedMuni, true, muniRace);
+      }
+    }
+    if (selectedWard) {
+      var wardRace = getWardRace(selectedWard);
+      if (!wardRace) {
+        selectedWard = null;
+        wardSearchInput.value = '';
+        document.getElementById('ward-panel').style.display = 'none';
+        clearWardHighlight();
+      } else {
+        showWardPanel(selectedWard, true, wardRace);
+      }
+    }
+    if (muniLayerRef) updateMuniBoundaries();
+    if (typeof updateCommunityAreas === 'function') updateCommunityAreas();
+    if (typeof updateWards === 'function') updateWards();
+    if (typeof updateCDBorder === 'function') updateCDBorder();
+    // Deselect precinct
+    if (selectedPrecinctLayer) { geoLayer.resetStyle(selectedPrecinctLayer); }
+    selectedPrecinct = null;
+    selectedPrecinctLayer = null;
+  });
+});
+
+</script>
+</body>
+</html>

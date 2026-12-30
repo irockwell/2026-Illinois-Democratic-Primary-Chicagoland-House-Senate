@@ -36,8 +36,18 @@ Each county has its own build script:
 
 ## Deployment
 
-Hosted on GitHub Pages from the `gh-pages` branch. The `index.html` and JSON data files are served directly.
+Hosted on GitHub Pages from the root of the `main` branch. The `index.html` and JSON data files are served directly.
 
 ## AI Disclosure
 
 Claude Code helped build the map. [OpenAI Codex](https://github.com/codex) contributed code and tests for population-weighted municipal estimates.
+
+## Municipal results
+
+The municipality panel uses the selected race and active counties. It shows the number of contributing precincts and labels estimates when only part of a precinct contributes. Registration, ballots and votes use the same shares. Turnout is computed from the weighted counts. These estimates assume equal turnout and candidate support across each reporting unit. The election authority does not report these partial-precinct totals.
+
+Chicago uses directly reported precinct returns. Elsewhere each municipality receives the fraction of the reporting unit's 2020 population whose block internal points fall inside the municipality. Unincorporated population stays in the denominator. A reporting unit without populated block points contributes no estimated votes. Senate results use whole precincts once, while congressional results use district pieces where available. Counts are rounded after summing by candidate. The precinct and district totals are unchanged.
+
+To regenerate municipal_weights.json from the project directory, use Python with Shapely 2 and pyshp and the Illinois 2020 tabulation block shapefile (POP20, INTPTLAT20, INTPTLON20).
+
+    python3 build_municipal_weights.py /path/to/tl_2020_17_tabblock20.shp
