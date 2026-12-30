@@ -40,4 +40,4 @@ Hosted on GitHub Pages from the `gh-pages` branch. The `index.html` and JSON dat
 
 ## AI Disclosure
 
-Claude Code helped build the map. OpenAI Codex contributed code and tests for population-weighted municipal estimates.
+Claude Code helped build the map. [OpenAI Codex](https://github.com/codex) contributed code and tests for population-weighted municipal estimates.
