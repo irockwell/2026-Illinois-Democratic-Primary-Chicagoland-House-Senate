@@ -51,3 +51,7 @@ Chicago uses directly reported precinct returns. Elsewhere each municipality rec
 To regenerate municipal_weights.json from the project directory, use Python with Shapely 2 and pyshp and the Illinois 2020 tabulation block shapefile (POP20, INTPTLAT20, INTPTLON20).
 
     python3 build_municipal_weights.py /path/to/tl_2020_17_tabblock20.shp
+
+## Municipal boundaries
+
+The primary and [November maps](https://github.com/irockwell/Illinois-2026-General-Election) share [Illinois DOT town geometry](https://gis1.dot.illinois.gov/arcgis/rest/services/MapBase/ILBoundaries/MapServer/9). municipal_lines.json stores each shared edge once and uses the primary map’s town names. municipal_polygons.json provides the matching shapes for 2020 block weighting. This changes some estimated municipal results. Reported precinct results are unchanged.

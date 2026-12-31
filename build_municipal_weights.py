@@ -19,22 +19,18 @@ def load_blocks(path):
     records = shapefile.Reader(str(path)).iterRecords(fields=['INTPTLAT20','INTPTLON20','POP20'])
     return [(float(x),float(y),int(pop)) for y,x,pop in records if pop]
 
-def canonical(name):
-    return {'Saint Charles':'St Charles','Mchenry':'McHenry','Mccullom Lake':'McCullom Lake'}.get(name,name)
-
 def main():
     blocks=load_blocks(Path(sys.argv[1]))
     pts=points([b[:2] for b in blocks])
     tree=STRtree(pts)
     results={}
+    towns={}
+    for name,geometry in json.loads(Path('municipal_polygons.json').read_text()).items():
+        if name=='Chicago':continue
+        for j in tree.query(shape(geometry).buffer(0),predicate='contains'):
+            towns[j]=name
     for county in ['cook','dupage','lake','kane','will','mchenry']:
         prefix='' if county=='cook' else county+'_'
-        towns={}
-        for f in features(prefix+'municipalities'):
-            name=canonical(f['properties']['name'])
-            if name=='Chicago':continue
-            for j in tree.query(shape(f['geometry']).buffer(0),predicate='contains'):
-                towns[j]=name
         def weights(g):
             counts=Counter()
             for j in tree.query(g,predicate='contains'):

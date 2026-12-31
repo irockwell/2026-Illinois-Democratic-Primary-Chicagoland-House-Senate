@@ -677,34 +677,22 @@ map.getPane('muniPane').style.pointerEvents = 'none';
 // Load all data files
 Promise.all([
   fetch('election_data.json').then(function(r) { if (!r.ok) throw new Error('election_data: ' + r.status); return r.json(); }),
-  fetch('municipalities.json').then(function(r) { if (!r.ok) throw new Error('municipalities: ' + r.status); return r.json(); }),
   fetch('chicago_election_data.json').then(function(r) { if (!r.ok) throw new Error('chicago_election_data: ' + r.status); return r.json(); }),
   fetch('dupage_election_data.json').then(function(r) { if (!r.ok) throw new Error('dupage_election_data: ' + r.status); return r.json(); }),
-  fetch('dupage_municipalities.json').then(function(r) { if (!r.ok) throw new Error('dupage_municipalities: ' + r.status); return r.json(); }),
   fetch('chicago_community_areas.json').then(function(r) { if (!r.ok) throw new Error('chicago_community_areas: ' + r.status); return r.json(); }),
   fetch('county_boundaries.json').then(function(r) { if (!r.ok) throw new Error('county_boundaries: ' + r.status); return r.json(); }),
   fetch('lake_election_data.json').then(function(r) { if (!r.ok) throw new Error('lake_election_data: ' + r.status); return r.json(); }),
-  fetch('lake_municipalities.json').then(function(r) { if (!r.ok) throw new Error('lake_municipalities: ' + r.status); return r.json(); }),
   fetch('mchenry_election_data.json').then(function(r) { if (!r.ok) throw new Error('mchenry_election_data: ' + r.status); return r.json(); }),
-  fetch('mchenry_municipalities.json').then(function(r) { if (!r.ok) throw new Error('mchenry_municipalities: ' + r.status); return r.json(); }),
   fetch('will_election_data.json').then(function(r) { if (!r.ok) throw new Error('will_election_data: ' + r.status); return r.json(); }),
-  fetch('will_municipalities.json').then(function(r) { if (!r.ok) throw new Error('will_municipalities: ' + r.status); return r.json(); }),
   fetch('kane_election_data.json').then(function(r) { if (!r.ok) throw new Error('kane_election_data: ' + r.status); return r.json(); }),
-  fetch('kane_municipalities.json').then(function(r) { if (!r.ok) throw new Error('kane_municipalities: ' + r.status); return r.json(); }),
   fetch('congressional_districts.json').then(function(r) { if (!r.ok) throw new Error('congressional_districts: ' + r.status); return r.json(); }),
   fetch('municipal_weights.json').then(function(r) { if (!r.ok) throw new Error('municipal weights: ' + r.status); return r.json(); }),
-  fetch('chicago_wards.json').then(function(r) { if (!r.ok) throw new Error('chicago_wards: ' + r.status); return r.json(); })
+  fetch('chicago_wards.json').then(function(r) { if (!r.ok) throw new Error('chicago_wards: ' + r.status); return r.json(); }),
+  fetch('municipal_lines.json').then(r => r.json())
 ]).then(function(results) {
-  var eData = results[0], muniData = results[1], chicagoData = results[2];
-  var dupageData = results[3], dupageMuniData = results[4], communityData = results[5];
-  var countyBoundaries = results[6];
-  var lakeData = results[7], lakeMuniData = results[8];
-  var mchenryData = results[9], mchenryMuniData = results[10];
-  var willData = results[11], willMuniData = results[12];
-  var kaneData = results[13], kaneMuniData = results[14];
-  var congressionalDistricts = results[15];
-  municipalWeights = results[16];
-  var wardData = results[17];
+  const [eData,chicagoData,dupageData,communityData,countyBoundaries,lakeData,
+    mchenryData,willData,kaneData,congressionalDistricts,weights,wardData,muniData] = results;
+  municipalWeights = weights;
 
   // Compute winner_pct and total for Chicago features (same as Suburban Cook format)
   chicagoData.features.forEach(function(f) {
@@ -723,12 +711,6 @@ Promise.all([
 
   // Merge Chicago, DuPage, Lake, and McHenry features into election data
   eData.features = eData.features.concat(chicagoData.features).concat(dupageData.features).concat(lakeData.features).concat(mchenryData.features).concat(willData.features).concat(kaneData.features);
-  // Merge DuPage, Lake, McHenry, and Will municipality boundaries
-  muniData.features = muniData.features.concat(dupageMuniData.features).concat(lakeMuniData.features).concat(mchenryMuniData.features).concat(willMuniData.features).concat(kaneMuniData.features);
-  muniData.features.forEach(function(f) {
-    var aliases = {'Saint Charles':'St Charles', 'Mchenry':'McHenry', 'Mccullom Lake':'McCullom Lake'};
-    f.properties.name = aliases[f.properties.name] || f.properties.name;
-  });
   electionData = eData;
 
   // Recompute winners with tie-breaking: candidate listed first in RACE_CONFIG wins ties
@@ -773,56 +755,11 @@ Promise.all([
   buildLegend();
   buildMuniList();
 
-  // Compute area-weighted centroid for each municipality (handles multi-county municipalities)
-  function polyArea(ring) {
-    var a = 0;
-    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      a += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
-    }
-    return Math.abs(a) / 2;
-  }
-  function polyCentroid(ring) {
-    var cx = 0, cy = 0, a = 0;
-    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      var f = ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
-      cx += (ring[j][0] + ring[i][0]) * f;
-      cy += (ring[j][1] + ring[i][1]) * f;
-      a += f;
-    }
-    a = a / 2;
-    if (Math.abs(a) < 1e-10) return null;
-    return [cx / (6 * a), cy / (6 * a)];
-  }
-  var muniPolys = {};
-  muniData.features.forEach(function(f) {
-    var name = f.properties.name;
-    if (!name) return;
-    if (!muniPolys[name]) muniPolys[name] = [];
-    var rings = f.geometry.type === 'MultiPolygon'
-      ? f.geometry.coordinates.map(function(p) { return p[0]; })
-      : (f.geometry.type === 'Polygon' ? [f.geometry.coordinates[0]] : []);
-    rings.forEach(function(ring) {
-      var a = polyArea(ring);
-      var c = polyCentroid(ring);
-      if (c && a > 0) muniPolys[name].push({ area: a, centroid: c });
-    });
-  });
-  var muniCentroids = {};
-  Object.keys(muniPolys).forEach(function(name) {
-    var parts = muniPolys[name];
-    if (parts.length === 0) return;
-    var totalArea = 0, wLng = 0, wLat = 0;
-    parts.forEach(function(p) {
-      totalArea += p.area;
-      wLng += p.centroid[0] * p.area;
-      wLat += p.centroid[1] * p.area;
-    });
-    muniCentroids[name] = [wLat / totalArea, wLng / totalArea];
-  });
-
+  // Shared edges and interior label points use the same IDOT towns as November.
+  const muniCentroids = muniData.centers;
   muniLayerRef = L.geoJSON(muniData, {
     style: { fillColor: 'transparent', fillOpacity: 0, weight: 1.5, color: '#1a1a2e', opacity: 0.5 },
-    interactive: false, pane: 'muniPane'
+    interactive: false, smoothFactor: 0, pane: 'muniPane'
   }).addTo(map);
 
   // Add a single label marker per municipality at combined centroid (skip Chicago)
@@ -1159,12 +1096,8 @@ Promise.all([
 
   window.updateChicagoBorder = function() {
     if (!chicagoBorderLayer) return;
-    var outlineOn = document.getElementById('chicago-outline-toggle').checked;
-    if (!outlineOn) {
-      chicagoBorderLayer.setStyle({ fillColor: 'transparent', fillOpacity: 0, weight: 0, opacity: 0 });
-    } else {
-      chicagoBorderLayer.setStyle({ fillColor: 'transparent', fillOpacity: 0, weight: 2.5, color: '#8b4513', opacity: 0.7, dashArray: '8,4' });
-    }
+    chicagoBorderLayer.setStyle({weight:0, opacity:0, fill:false});
+    window.updateMuniBoundaries();
     // Hide/show Cook and DuPage borders based on county toggles
     var cookLayer = countyBorderLayers['Cook County'];
     if (cookLayer) {
@@ -1209,18 +1142,13 @@ Promise.all([
       }
     });
     muniLayerRef.eachLayer(function(layer) {
-      var muniName = layer.feature.properties.name;
-      var isHighlighted = highlightedMuniLayers.indexOf(layer) >= 0;
-      var inDistrict = enabled && activeMunis.has(muniName);
-      if (isHighlighted) {
-        layer.setStyle({ weight: 3, color: '#ff0000', opacity: 0.9, dashArray: '6,4' });
-      } else {
-        layer.setStyle({
-          weight: inDistrict ? 1.5 : 0,
-          color: '#1a1a2e',
-          opacity: inDistrict ? 0.5 : 0
-        });
-      }
+      const names = layer.feature.properties.towns;
+      const border = names.includes('Chicago') && document.getElementById('chicago-outline-toggle').checked;
+      const visible = enabled && names.some(n => activeMunis.has(n));
+      const marked = highlightedMuniLayers.includes(layer);
+      layer.setStyle(marked ? {weight:3,color:'#ff0000',opacity:0.9,dashArray:'6,4'} :
+        border ? {weight:2.5,color:'#8b4513',opacity:0.7,dashArray:'8,4'} :
+        {weight:visible ? 2 : 0,color:'#251441',opacity:visible ? 0.9 : 0,dashArray:null});
     });
     // Show/hide municipality label markers — only at zoom 12+
     Object.keys(muniLabelMarkers).forEach(function(name) {
@@ -1368,7 +1296,7 @@ function highlightMuni(muniName) {
   clearMuniHighlight();
   if (muniLayerRef) {
     muniLayerRef.eachLayer(function(layer) {
-      if (layer.feature.properties.name === muniName) {
+      if (layer.feature.properties.towns.includes(muniName)) {
         layer.setStyle({ weight: 3, color: '#ff0000', opacity: 0.9, dashArray: '6,4' });
         layer.bringToFront();
         highlightedMuniLayers.push(layer);
@@ -1377,10 +1305,9 @@ function highlightMuni(muniName) {
   }
 }
 function clearMuniHighlight() {
-  highlightedMuniLayers.forEach(function(layer) {
-    layer.setStyle({ weight: 1.5, color: '#1a1a2e', opacity: 0.5 });
-  });
+  if (!highlightedMuniLayers.length) return;
   highlightedMuniLayers = [];
+  window.updateMuniBoundaries();
 }
 
 function zoomToMuni(muniName) {
@@ -1388,7 +1315,7 @@ function zoomToMuni(muniName) {
   if (muniLayerRef) {
     var bounds = L.latLngBounds([]);
     muniLayerRef.eachLayer(function(layer) {
-      if (layer.feature.properties.name === muniName) {
+      if (layer.feature.properties.towns.includes(muniName)) {
         bounds.extend(layer.getBounds());
       }
     });

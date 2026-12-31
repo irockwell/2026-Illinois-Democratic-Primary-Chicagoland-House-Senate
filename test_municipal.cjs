@@ -18,3 +18,17 @@ for(let m of ['Oak Park','Chicago','Naperville','Barrington','Aurora']){
 assert.equal(ctx.getMuniTotals('Oak Park','race6').precinctCount,32);
 assert(ctx.getMuniTotals('Naperville','race6').partial>0);
 let full=ctx.getMuniTotals('Naperville','race6').total;ctx.activeCounties.delete('will');ctx.buildMuniList();assert(ctx.getMuniTotals('Naperville','race6').total<full);
+
+const lines=JSON.parse(fs.readFileSync('municipal_lines.json'));
+const segments=new Set();
+for(const {properties,geometry} of lines.features){
+  properties.towns.forEach(n=>assert(lines.centers[n]));
+  for (const line of geometry.type==='LineString'?[geometry.coordinates]:geometry.coordinates){
+    for(let i=1;i<line.length;i++){
+      const k=[line[i-1].join(','),line[i].join(',')].sort().join('|');
+      assert(!segments.has(k),'Repeated municipal edge '+k);
+      segments.add(k);
+    }
+  }
+}
+console.log('Unique boundary segments',segments.size);
