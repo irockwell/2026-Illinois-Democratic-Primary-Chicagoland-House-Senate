@@ -297,11 +297,15 @@ function getMuniRace(muniName) {
 
 map = L.map('map', { zoomControl: false }).setView([41.85, -87.85], 11);
 L.control.zoom({ position: 'bottomright' }).addTo(map);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/light_nolabels/{z}/{x}/{y}{r}.png', {
-  attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19
+// Keep the base neutral under election colors and show street detail up close.
+map.getPane('tilePane').style.filter = 'grayscale(95%)';
+const tileCredit = '&copy; Esri, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
+const tileRoot = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+L.tileLayer(tileRoot + 'Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+  attribution: tileCredit, maxZoom: 14
 }).addTo(map);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', {
-  maxZoom: 19, minZoom: 14, pane: 'overlayPane'
+L.tileLayer(tileRoot + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+  attribution: tileCredit, minZoom: 15, maxZoom: 19
 }).addTo(map);
 
 function getCandidateColor(candidate, race) {
